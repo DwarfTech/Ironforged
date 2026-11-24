@@ -460,8 +460,13 @@ ns.On("DATA_READY", function()
 end)
 
 -- Fell with the Horde about: point the way to calling for aid.
+-- Not in battlegrounds, arenas or dungeons (the guild can't come to you there), and at most once every 10 minutes.
+local lastAidHint = -1e9
 ns.RegisterEvent("PLAYER_DEAD", function()
   if not ns.settings or not Data.Ready() or not ns.Blood or not ns.Blood.RecentHorde then return end
+  if inInstance() then return end
   if #ns.Blood.RecentHorde(30, 1) == 0 then return end
+  if GetTime() - lastAidHint < 600 then return end
+  lastAidHint = GetTime()
   ns.Print("You fell with the Horde about. Type |cffffd040/hold aid|r, or use Call for Aid in the Looking for Dwarf tab, to call the guild to your side.")
 end)

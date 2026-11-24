@@ -2511,6 +2511,32 @@ do
   K.units.nameplate3 = nil
 end
 
+-- Dying near the Horde points to Call for Aid, but not in battlegrounds, and not over and over
+do
+  local function hints()
+    local n = 0
+    for _, m in ipairs(D.chat) do if m:find("fell with the Horde", 1, true) then n = n + 1 end end
+    return n
+  end
+  local before = hints()
+  D.target = { name = "Bgfoe Orc", race = "Orc", raceName = "Orc", faction = "Horde" }
+  H.fire(D, "PLAYER_TARGET_CHANGED"); H.run(1)
+  D.instanceType = "pvp"
+  H.fire(D, "PLAYER_DEAD"); H.run(1)
+  check(hints() == before, "no Call for Aid hint when dying in a battleground")
+  D.instanceType = "arena"
+  H.fire(D, "PLAYER_DEAD"); H.run(1)
+  check(hints() == before, "or in an arena")
+  D.instanceType = nil
+  H.fire(D, "PLAYER_TARGET_CHANGED"); H.run(1)
+  H.fire(D, "PLAYER_DEAD"); H.run(1)
+  check(hints() == before + 1, "the hint shows when dying near the Horde in the open world")
+  H.fire(D, "PLAYER_TARGET_CHANGED"); H.run(1)
+  H.fire(D, "PLAYER_DEAD"); H.run(1)
+  check(hints() == before + 1, "but not again on the next death right after")
+  D.target = nil
+end
+
 -- The Book of Grudges: search by name, and the "grudged foe is near" popup shows the whole deed
 do
   local long = "Stole a Silver Vein from me when I cleared the whole cave to claim it myself, then danced on my corpse and laughed in say chat about it"
