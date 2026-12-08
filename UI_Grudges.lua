@@ -209,9 +209,9 @@ end
 UI.ExportGrudges = exportGrudges
 
 local function build(f, w, h)
-  f.writeButton = UI.Button(f, "Write a grudge", 112, 22, function() writeGrudge(nil) end)
+  f.writeButton = UI.Button(f, "Write a grudge", 104, 22, function() writeGrudge(nil) end)
   f.writeButton:SetPoint("TOPLEFT", 4, -2)
-  f.targetButton = UI.Button(f, "Grudge my target", 124, 22, function()
+  f.targetButton = UI.Button(f, "Grudge my target", 118, 22, function()
     local name = UnitExists("target") and UnitIsPlayer("target") and ns.UnitDisplayName("target")
     if not name then ns.Print("Target the wrongdoer first."); return end
     ns.Blood.Learn("target")
@@ -223,10 +223,10 @@ local function build(f, w, h)
     UI.ScheduleRefresh()
   end)
   avengedBox:SetChecked(true)
-  avengedBox:SetPoint("LEFT", f.targetButton, "RIGHT", 10, 0)
+  avengedBox:SetPoint("LEFT", f.targetButton, "RIGHT", 8, 0)
   -- find a grudge by name (or by what they did)
-  local search = UI.EditBox(f, 100, 40)
-  search:SetPoint("LEFT", avengedBox, "RIGHT", 96, 0)
+  local search = UI.EditBox(f, 96, 40)
+  search:SetPoint("LEFT", avengedBox.label, "RIGHT", 14, 0)
   local hint = UI.Label(search, "Search names", "GameFontDisableSmall")
   hint:SetPoint("LEFT", 6, 0)
   search:SetScript("OnTextChanged", function(self)
@@ -239,8 +239,8 @@ local function build(f, w, h)
   f.search = search
   f.count = UI.Label(f, "", "GameFontHighlightSmall")
   f.count:SetPoint("TOPRIGHT", -6, -7)
-  f.exportButton = UI.Button(f, "Export", 70, 22, function() exportGrudges("reading") end)
-  f.exportButton:SetPoint("RIGHT", f.count, "LEFT", -10, 0)
+  f.exportButton = UI.Button(f, "Export", 60, 22, function() exportGrudges("reading") end)
+  f.exportButton:SetPoint("LEFT", search, "RIGHT", 8, 0)
   f.exportButton:Hide()
   f.list = UI.List(f, w, h - 30, {
     { title = "Date", width = 74 }, { title = "Against", width = 118 }, { title = "Side", width = 58 },

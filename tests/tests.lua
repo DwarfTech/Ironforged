@@ -2872,6 +2872,34 @@ local anyGuild = 0
 for _, c in pairs(H.clients) do
   for _, m in ipairs(c.guildChat) do if not (m:find("CHEERS!", 1, true) or m:find(" chugs ", 1, true) or m:find("Gambling", 1, true) or m:find("^%-?1$") or m:find(" owes ", 1, true) or m:find("Rolling for", 1, true) or m:find("Tie for", 1, true) or m:find("Last call", 1, true) or m:find("removed from the game", 1, true) or m:find("Not enough players", 1, true) or m:find("Rolling has started", 1, true)) then anyGuild = anyGuild + 1; print("GUILDCHAT: " .. m) end end
 end
+
+-- Anyone can export the guild by class, race and level
+do
+  local csvRoster = D.ns.UI.RosterExportCSV()
+  check(csvRoster:find("^Name,Class,Race,Level,Rank\n") ~= nil, "roster export has a header row")
+  local lines = 0
+  for _ in csvRoster:gmatch("\n") do lines = lines + 1 end
+  check(lines == #D.ns.rosterList, "roster export has one line per guild member")
+  check(csvRoster:find(",Human,", 1, true) ~= nil, "a known non-dwarf shows their race")
+  local rows = D.ns.UI.RosterExportRows()
+  local sorted = true
+  for i = 2, #rows do
+    local a, b = rows[i - 1], rows[i]
+    if a.class > b.class or (a.class == b.class and a.level < b.level) then sorted = false end
+  end
+  check(#rows > 0 and sorted, "rows are sorted by class, then highest level first")
+  local list = D.ns.UI.RosterExportList()
+  check(list:find("^__") ~= nil and list:find("\n%- ") ~= nil, "the Discord list is grouped under class headings")
+  local counts = D.ns.UI.RosterExportCounts()
+  check(counts:find("By class", 1, true) and counts:find("By race", 1, true) and counts:find("By level", 1, true),
+    "the counts cover class, race and level")
+  check(counts:find("members", 1, true) ~= nil, "and the total")
+  for _, fmt in ipairs({ "csv", "list", "counts" }) do
+    local okR = pcall(K.ns.UI.ExportRoster, fmt)
+    check(okR and K.env.IronforgedDialog:IsShown(), "a Vanguard opens the guild export (" .. fmt .. ")")
+    K.env.IronforgedDialog:Hide()
+  end
+end
 check(anyGuild == 0, "only Cheers and Cross Gambling post to guild chat")
 print("buttons clicked: " .. tostring(CLICKS))
 print(string.format("%d passed, %d failed, %d messages delivered", passed, failed, H.delivered or 0))

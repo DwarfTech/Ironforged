@@ -191,11 +191,11 @@ function UI.ShowRegionInRoster(key)
 end
 
 local function build(f, w, h)
-  local search = UI.EditBox(f, 170, 40)
+  local search = UI.EditBox(f, 130, 40)
   search:SetPoint("TOPLEFT", 6, -2)
   f.search = search
   searchBox = search
-  local hint = UI.Label(search, "Search names, clans, titles", "GameFontDisableSmall")
+  local hint = UI.Label(search, "Search names, clans", "GameFontDisableSmall")
   hint:SetPoint("LEFT", 4, 0)
   search:SetScript("OnTextChanged", function(self)
     state.search = self:GetText():lower()
@@ -213,18 +213,22 @@ local function build(f, w, h)
     ns.settings.rosterProblemsOnly = self:GetChecked() and true or false
     UI.ScheduleRefresh()
   end)
-  problems:SetPoint("LEFT", online, "RIGHT", 84, 0)
+  problems:SetPoint("LEFT", online.label, "RIGHT", 10, 0)
   problems:SetChecked(filterOn("rosterProblemsOnly"))
   problemsBox = problems
+  -- how many are online, just after the filters
+  f.count = UI.Label(f, "", "GameFontHighlightSmall")
+  f.count:SetPoint("LEFT", problems.label, "RIGHT", 10, 0)
 
-  f.scan = UI.Button(f, "Scan races", 90, 22, function() ns.Gear.ScanGuild() end)
+  f.scan = UI.Button(f, "Scan races", 80, 22, function() ns.Gear.ScanGuild() end)
   scanButton = f.scan
   f.scan:SetPoint("TOPRIGHT", -2, -2)
   -- Veterans and above: post the guild's recruitment message
-  f.recruit = UI.Button(f, "Recruit", 70, 22, function() UI.OpenRecruit() end)
+  f.recruit = UI.Button(f, "Recruit", 62, 22, function() UI.OpenRecruit() end)
   f.recruit:SetPoint("RIGHT", f.scan, "LEFT", -4, 0)
-  f.count = UI.Label(f, "", "GameFontHighlightSmall")
-  f.count:SetPoint("RIGHT", f.recruit, "LEFT", -8, 0)
+  -- everyone in the guild by class, race and level
+  f.export = UI.Button(f, "Export", 56, 22, function() UI.ExportRoster() end)
+  f.export:SetPoint("RIGHT", f.recruit, "LEFT", -4, 0)
 
   f.list = UI.List(f, w, h - 30, {
     { title = "Name", width = 136 }, { title = "Rank", width = 78 }, { title = "Lvl", width = 26 },
@@ -289,8 +293,8 @@ end
 local function refresh(f)
   local recruiter = ns.Recruit.CanSend()
   f.recruit:SetShown(recruiter)
-  f.count:ClearAllPoints()
-  f.count:SetPoint("RIGHT", recruiter and f.recruit or f.scan, "LEFT", -8, 0)
+  f.export:ClearAllPoints()
+  f.export:SetPoint("RIGHT", recruiter and f.recruit or f.scan, "LEFT", -4, 0)
   local items, shown, online = {}, 0, 0
   for _, name in ipairs(ns.rosterList) do
     local info = ns.roster[name]
@@ -331,6 +335,113 @@ local function refresh(f)
   end)
   f.list:SetItems(items, "No guildmates match.")
   f.count:SetText(string.format("|cff40ff40%d|r/%d online", online, shown))
+end
+
+
+----------------------------------------------------------------------
+-- Export: everyone in the guild by class, race and level.
+----------------------------------------------------------------------
+local function raceText(name)
+  local r = ns.Gear.RaceOf(name)
+  if not r or r == "" then return "Unknown" end
+  return (r:gsub("(%l)(%u)", "%1 %2")) -- DarkIronDwarf -> Dark Iron Dwarf
+end
+
+-- One row per guild member, sorted by class, then level (highest first), then name.
+function UI.RosterExportRows()
+  local rows = {}
+  for _, name in ipairs(ns.rosterList) do
+    local info = ns.roster[name] or {}
+    rows[#rows + 1] = { name = name, class = info.className or "?", race = raceText(name),
+      level = tonumber(info.level) or 0, rank = info.rankName or "" }
+  end
+  table.sort(rows, function(a, b)
+    if a.class ~= b.class then return a.class < b.class end
+    if a.level ~= b.level then return a.level > b.level end
+    return a.name < b.name
+  end)
+  return rows
+end
+
+local function csvCell(v)
+  v = tostring(v or ""):gsub("[\r\n]+", " ")
+  if v:find('[,"]') then v = '"' .. v:gsub('"', '""') .. '"' end
+  return v
+end
+
+function UI.RosterExportCSV()
+  local out = { "Name,Class,Race,Level,Rank" }
+  for _, r in ipairs(UI.RosterExportRows()) do
+    out[#out + 1] = table.concat({ csvCell(ns.Name(r.name)), csvCell(r.class), csvCell(r.race), r.level, csvCell(r.rank) }, ",")
+  end
+  return table.concat(out, "\n")
+end
+
+-- A list grouped by class, for pasting into Discord.
+function UI.RosterExportList()
+  local out, current = {}, nil
+  for _, r in ipairs(UI.RosterExportRows()) do
+    if r.class ~= current then
+      if current then out[#out + 1] = "" end
+      current = r.class
+      out[#out + 1] = "__" .. r.class .. "__"
+    end
+    out[#out + 1] = "- " .. ns.Name(r.name) .. "  " .. r.level .. "  " .. r.race
+  end
+  if #out == 0 then return "No guildmates yet." end
+  return table.concat(out, "\n")
+end
+
+-- How many of each class, race and level range.
+function UI.RosterExportCounts()
+  local rows = UI.RosterExportRows()
+  local function tally(keyOf)
+    local n, keys = {}, {}
+    for _, r in ipairs(rows) do
+      local k = keyOf(r)
+      if not n[k] then n[k] = 0; keys[#keys + 1] = k end
+      n[k] = n[k] + 1
+    end
+    return n, keys
+  end
+  local out = { "Ironforged: " .. #rows .. " members" }
+  local function section(title, keyOf, order)
+    local n, keys = tally(keyOf)
+    table.sort(keys, order or function(a, b) if n[a] ~= n[b] then return n[a] > n[b] end return tostring(a) < tostring(b) end)
+    out[#out + 1] = ""
+    out[#out + 1] = title
+    for _, k in ipairs(keys) do out[#out + 1] = "- " .. k .. ": " .. n[k] end
+  end
+  section("By class", function(r) return r.class end)
+  section("By race", function(r) return r.race end)
+  local function bracket(r)
+    if r.level >= 60 then return "60" end
+    local lo = math.floor(r.level / 10) * 10
+    return (lo == 0 and 1 or lo) .. "-" .. (lo + 9)
+  end
+  section("By level", bracket, function(a, b) return (tonumber(a:match("^%d+")) or 0) > (tonumber(b:match("^%d+")) or 0) end)
+  return table.concat(out, "\n")
+end
+
+function UI.ExportRoster(format)
+  format = format or "csv"
+  local text = (format == "list" and UI.RosterExportList()) or (format == "counts" and UI.RosterExportCounts()) or UI.RosterExportCSV()
+  local unknown = 0
+  for _, name in ipairs(ns.rosterList) do if not ns.Gear.RaceOf(name) then unknown = unknown + 1 end end
+  UI.OpenForm({
+    title = "Export the guild",
+    width = 560,
+    fields = {
+      { key = "format", label = "Format", type = "choice", value = format,
+        options = { { text = "Spreadsheet (CSV)", value = "csv" }, { text = "List by class (for Discord)", value = "list" },
+          { text = "Counts by class, race and level", value = "counts" } },
+        onChange = function(v) if v ~= format then UI.ExportRoster(v) end end },
+      { type = "info", font = "GameFontHighlightSmall", value = "Press |cffd4a017Ctrl+C|r to copy, then paste it where you like." ..
+        (unknown > 0 and (" " .. unknown .. " members' race isn't known yet; press Scan races, then export again.") or "") ..
+        (format == "list" and " Discord takes 2000 characters per message, so a big guild may need splitting." or "") },
+      { key = "out", label = "", type = "multiline", value = text, height = 260, select = true },
+    },
+  })
 end
 
 UI.RegisterTab("roster", "Roster", build, refresh)
