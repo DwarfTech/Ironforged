@@ -2897,6 +2897,62 @@ do
   end
 end
 check(anyGuild == 0, "only Cheers and Cross Gambling post to guild chat")
+-- Onyxia neck check: raid leaders call it, raiders' addons look for the Drakefire Amulet
+do
+  local AMULET = 16309
+  local raiders = { K, M, D, Hh, B }
+  for _, c in ipairs(raiders) do c.inRaid, c.groupSize, c.raidRank = true, #raiders + 1, 0 end
+  K.raidRank = 2                                   -- Kurdran leads the raid (a Vanguard, not an officer)
+  H.extraRaiders = { { full = "Galiath-Forever", raidRank = 0 } } -- from another guild, no addon
+  M.bags[5] = { id = AMULET, count = 1, name = "Drakefire Amulet" }
+  D.equip[2] = AMULET                              -- wearing it
+  Hh.bank = { AMULET }                             -- left it in the bank
+  K.bags[6] = { id = AMULET, count = 1, name = "Drakefire Amulet" }
+  -- B (Brann) has none
+  for _, c in ipairs(raiders) do c.chat = {} end
+  D.ns.Neck.Call()
+  check(not (D.env.IronforgedNeckFrame and D.env.IronforgedNeckFrame:IsShown()), "a raider who isn't leader, assistant or officer can't call a neck check")
+  K.ns.Neck.Call()
+  check(K.env.IronforgedNeckFrame and K.env.IronforgedNeckFrame:IsShown(), "the raid leader's neck check window opens")
+  H.run(3)
+  local got = {}
+  for _, r in ipairs(K.ns.Neck.Results()) do got[r.name] = r.status end
+  check(got["Muradin"] == "bag", "amulet in bags counts")
+  check(got["Dagna"] == "worn", "a worn amulet counts")
+  check(got["Hilda"] == "bank", "an amulet in the bank is flagged")
+  check(got["Brann"] == "none", "a raider without the amulet shows as missing")
+  check(got["Kurdran"] == "bag", "the leader checks themselves too")
+  check(got["Galiath"] == "wait", "a raider without the addon is still waiting at first")
+  H.run(8)
+  got = {}
+  for _, r in ipairs(K.ns.Neck.Results()) do got[r.name] = r.status end
+  check(got["Galiath"] == "noaddon", "no answer after a few seconds means no addon")
+  check(K.ns.Neck.Results()[1].name == "Brann", "missing raiders are listed first")
+  local function said(c, pat) for _, m in ipairs(c.chat) do if m:find(pat, 1, true) then return true end end return false end
+  check(said(B, "You don't have the Drakefire Amulet"), "the raider without it is warned")
+  check(said(Hh, "in your BANK"), "the raider with it in the bank is told to grab it")
+  check(said(M, "you have your Drakefire Amulet"), "raiders with it get a quiet all-clear")
+  check(not said(E, "Neck check"), "guildmates outside the raid hear nothing")
+  local sum = K.ns.Neck.Summary()
+  check(sum:find("MISSING the Drakefire Amulet: Brann", 1, true) and sum:find("In the bank, grab it: Hilda", 1, true) and sum:find("No answer (no addon or an old version), check your own bags: Galiath", 1, true) and sum:find("3 ready", 1, true), "the raid chat summary names who's missing")
+  local before = #(H.raidBus or {})
+  K.env.IronforgedNeckFrame.post.__scripts.OnClick(K.env.IronforgedNeckFrame.post)
+  check(#(H.raidBus or {}) == before + 1 and H.raidBus[#H.raidBus].text:find("Ony neck check", 1, true), "Post to raid chat sends the summary to the raid")
+  -- an assistant can call too, and a check from someone outside the raid is ignored
+  M.raidRank = 1
+  M.ns.Neck.Call()
+  check(M.env.IronforgedNeckFrame and M.env.IronforgedNeckFrame:IsShown(), "a raid assistant can call a neck check")
+  H.run(3)
+  local n = 0; for _ in pairs(M.ns.Neck.Results()) do n = n + 1 end
+  check(n == 6, "the assistant sees the whole raid")
+  local okNoRaid = true
+  E.chat = {}
+  E.ns.Neck.Call()
+  check(said(E, "Join a raid first"), "outside a raid the neck check says to join one")
+  for _, c in ipairs(raiders) do c.inRaid, c.groupSize, c.raidRank = false, 0, nil end
+  H.extraRaiders = nil
+  for _, c in ipairs(raiders) do if c.env.IronforgedNeckFrame then c.env.IronforgedNeckFrame:Hide() end end
+end
 print("buttons clicked: " .. tostring(CLICKS))
 print(string.format("%d passed, %d failed, %d messages delivered", passed, failed, H.delivered or 0))
 os.exit(failed == 0 and 0 or 1)

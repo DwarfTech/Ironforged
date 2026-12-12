@@ -10,7 +10,7 @@ The big **Dwarvish: ON/OFF** button at the top of the window shows whether you'r
 
 ## Cheers
 
-Officers press **Call for Cheers!** at the top of the window, or type `/hold cheers`. The call goes out in guild chat, and everyone with the addon also gets a banner and a Cheers popup with a button to drink an ale from their bags. Ales and stouts are picked first, then other drinks. Each dwarf who drinks announces it in guild chat ("Kurdran chugs a Thunder Ale! Cheers to Frugo! That's 3 mugs raised to the call."), and the popup lists who has drunk so far. One drink per dwarf per call. Calls last 3 minutes, and an officer can call once a minute. Cheers (guild chat) and Cross Gambling (raid chat) are the only parts of the addon that post to chat. Members can turn the popup off in Settings.
+Officers press **Call for Cheers!** at the top of the window, or type `/hold cheers`. The call goes out in guild chat, and everyone with the addon also gets a banner and a Cheers popup with a button to drink an ale from their bags. Ales and stouts are picked first, then other drinks. Each dwarf who drinks announces it in guild chat ("Kurdran chugs a Thunder Ale! Cheers to Frugo! That's 3 mugs raised to the call."), and the popup lists who has drunk so far. One drink per dwarf per call. Calls last 3 minutes, and an officer can call once a minute. Cheers (guild chat), Cross Gambling (raid chat) and the neck check's Post to raid chat button are the only parts of the addon that post to chat. Members can turn the popup off in Settings.
 
 ## Cross Gambling
 
@@ -126,6 +126,7 @@ Everyone needs the same version for records to sync. An older copy tells its own
 - `/hold` (or `/if`, `/ironforged`) opens the hold.
 - `/hold dwarvish` shows how to speak Dwarvish.
 - `/hold cheers` (officers) calls the hold to raise a mug.
+- `/hold neck` (raid leaders, assistants and officers) checks that everyone in the raid has the Drakefire Amulet for Onyxia. Raiders' addons look in their bags and neck slot and answer privately; the leader gets a window showing who has it, who left it in the bank, who's missing it and who didn't answer, with a button to post the list to raid chat.
 - `/hold sync` asks guildmates for the latest records.
 - `/hold status` shows who the addon thinks you are and your rank.
 

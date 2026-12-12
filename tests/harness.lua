@@ -318,6 +318,26 @@ local function makeClient(shortName, race, fullName)
   env.C_PvP = { GetScoreInfo = function(i) return client.scores and client.scores[i] end }
   env.UnitInBattleground = function(u) return client.inBG and 1 or nil end
   env.UnitIsGroupLeader = function(u) return client.leader and true or false end
+  -- the (single) test raid: every client with inRaid, in a fixed order; raidRank 2 leader, 1 assistant
+  local function raidList()
+    local l = {}
+    for full, c in pairs(H.clients) do if c.inRaid then l[#l + 1] = { full = full, c = c } end end
+    for _, x in ipairs(H.extraRaiders or {}) do if client.inRaid then l[#l + 1] = { full = x.full, c = x } end end
+    table.sort(l, function(a, b) return a.full < b.full end)
+    return l
+  end
+  env.GetRaidRosterInfo = function(i)
+    local e = raidList()[i]
+    if not e then return nil end
+    return H.baseName(e.full), e.c.raidRank or 0, 1, 60, "Warrior", "WARRIOR", "Onyxia's Lair", not H.offline[e.full] and not e.c.offlineRaider
+  end
+  env.UnitIsGroupAssistant = function(u) return (client.raidRank or 0) == 1 end
+  env.GetItemCount = function(id, bank)
+    local n = 0
+    for _, it in pairs(client.bags) do if it.id == id then n = n + (it.count or 1) end end
+    if bank then for _, bid in ipairs(client.bank or {}) do if bid == id then n = n + 1 end end end
+    return n
+  end
   -- UnitInRaid by character name: in my raid if we're both in the (single) test raid
   env.UnitInRaid = function(n)
     if not client.inRaid then return nil end
@@ -446,7 +466,7 @@ function H.step(dt)
   H.bus = {}
   for _, m in ipairs(bus) do
     for full, c in pairs(H.clients) do
-      if not H.offline[full] and not H.offline[m.from] and H.charName(full) ~= m.from and (m.channel == "GUILD" or (m.channel == "WHISPER" and H.baseName(m.target) == H.baseName(full))) then
+      if not H.offline[full] and not H.offline[m.from] and H.charName(full) ~= m.from and (m.channel == "GUILD" or (m.channel == "RAID" and c.inRaid and H.clients[m.from] and H.clients[m.from].inRaid) or (m.channel == "WHISPER" and H.baseName(m.target) == H.baseName(full))) then
         H.fire(c, "CHAT_MSG_ADDON", m.prefix, m.text, m.channel, m.from)
       end
     end

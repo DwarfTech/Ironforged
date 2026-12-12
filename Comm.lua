@@ -607,6 +607,8 @@ local function dispatch(sender, msg, channel)
     end
     return
   end
+  -- raid and party messages carry only the neck check call
+  if (channel == "RAID" or channel == "PARTY") and msg.op ~= "NQ" then return end
   Comm.peers[sender] = { seen = now(), version = tostring(msg.v or (Comm.peers[sender] and Comm.peers[sender].version) or "?") }
   Comm.stats.received = Comm.stats.received + 1
 
@@ -640,6 +642,10 @@ local function dispatch(sender, msg, channel)
     if channel == "WHISPER" and type(msg.r) == "string" then
       ns.Fire("CRAFT_REQUEST", sender, msg.r:sub(1, 80), type(msg.n) == "string" and msg.n:sub(1, 120) or "")
     end
+  elseif msg.op == "NQ" then
+    if type(msg.id) == "string" then ns.Fire("NECK_REQUEST", sender, msg.id) end
+  elseif msg.op == "NA" then
+    if channel == "WHISPER" and type(msg.id) == "string" and type(msg.s) == "string" then ns.Fire("NECK_ANSWER", sender, msg.id, msg.s) end
   elseif msg.op == "S" then
     if type(msg.n) == "string" then ns.Fire("SIGHTING", sender, msg.n, tostring(msg.z or "")) end
   elseif msg.op == "B" then
@@ -667,7 +673,7 @@ end
 
 function Comm.OnAddonMessage(prefix, text, channel, sender)
   if prefix ~= ns.PREFIX then return end
-  if channel ~= "GUILD" and channel ~= "WHISPER" then return end
+  if channel ~= "GUILD" and channel ~= "WHISPER" and channel ~= "RAID" and channel ~= "PARTY" then return end
   sender = ns.Name(sender)
   if sender == "" or (sender == ns.PlayerName() and not Comm.allowSelf) then return end
   if not ns.Data.Ready() then return end

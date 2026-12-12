@@ -31,6 +31,7 @@ Appeals.lua
 UI_Widgets.lua
 UI_Minimap.lua
 Cheers.lua
+NeckCheck.lua
 Drunken.lua
 UI_Main.lua
 UI_Roster.lua

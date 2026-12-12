@@ -526,6 +526,8 @@ SlashCmdList.IRONFORGED = function(msg)
     ns.Print("Asking the hold for all its records. Anything missing here comes back in a minute or two.")
   elseif cmd == "cheers" then
     ns.Cheers.Call()
+  elseif cmd == "neck" or cmd == "ony" then
+    ns.Neck.Call()
   elseif cmd == "dwarvish" or cmd == "lang" then
     ns.Lang.Toggle()
   elseif cmd == "check" then
@@ -576,6 +578,7 @@ SlashCmdList.IRONFORGED = function(msg)
     ns.Print("/hold  - open the hold")
     ns.Print("/hold dwarvish  - how to speak Dwarvish")
     ns.Print("/hold cheers  - officers: call the hold to raise a mug")
+    ns.Print("/hold neck  - raid leaders: check everyone has the Drakefire Amulet for Onyxia")
     ns.Print("/hold sync  - ask guildmates for the latest records")
     ns.Print("/hold pvp  - check whether the addon can flag you for PvP (for Slayer)")
     ns.Print("/hold aid  - call the guild to your side (shows in the Looking for Dwarf tab)")
