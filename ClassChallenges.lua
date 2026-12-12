@@ -84,9 +84,12 @@ P.rifleman = { name = "Rifleman", classes = set({ HUNTER }), noPet = true,
   rules = "Hunters. No pet, ever. Tame or call one and you have a minute to abandon it. Dismissing isn't enough." }
 P.brute = { name = "Brute", classes = set({ ROGUE }), noStealth = true,
   rules = "Rogues. No stealth. Stay stealthed more than 5 seconds and the challenge fails." }
-P.lightbringer = { name = "Lightbringer", classes = set({ PRIEST }), noWand = true,
-  spellRule = function(n) if SHADOW[n] then return "a Shadow spell" end end,
-  rules = "Priests. No Shadow spells and no wands." }
+P.lightbringer = { name = "Lightbringer", classes = set({ PRIEST }),
+  spellRule = function(n)
+    if SHADOW[n] then return "a Shadow spell" end
+    if n == "Shoot" then return "shooting a wand" end -- wearing one for its stats is fine
+  end,
+  rules = "Priests. No Shadow spells, and never shoot a wand. You may wear a wand for its stats; shooting it fails the challenge." }
 P.voidbringer = { name = "Voidbringer", classes = set({ PRIEST }), fromLevel = 4,
   spellRule = function(n)
     if PRIEST_HEALS[n] then return "a healing spell" end

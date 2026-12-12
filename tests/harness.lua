@@ -357,7 +357,7 @@ local function makeClient(shortName, race, fullName)
   client.trade = nil
   client.invites = {}
   local SPELLS = { [3491] = "Big Bronze Knife", [2741] = "Bronze Axe", [3297] = "Mining Pick", [12259] = "Silvered Bronze Leggings",
-    [589] = "Shadow Word: Pain", [8129] = "Mana Burn", [585] = "Smite", [2050] = "Lesser Heal", [17] = "Power Word: Shield", [635] = "Holy Light",
+    [589] = "Shadow Word: Pain", [8129] = "Mana Burn", [585] = "Smite", [5019] = "Shoot", [2050] = "Lesser Heal", [17] = "Power Word: Shield", [635] = "Holy Light",
     [21084] = "Seal of Righteousness", [331] = "Healing Wave", [433] = "Food", [430] = "Drink", [20271] = "Judgement", [465] = "Devotion Aura", [879] = "Exorcism", [8326] = "Ghost" }
   env.C_Spell = { GetSpellName = function(id) return SPELLS[id] end }
   env.UnitIsCharmed = function(u) return u == "player" and client.charmed == true end

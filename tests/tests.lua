@@ -1447,8 +1447,8 @@ do
   -- Lightbringer and Voidbringer: spells by name
   K.class = "PRIEST"
   K.equip[18] = 9006
-  local lb = CK.Start("lightbringer"); H.run(2)
-  check(K.equip[18] == nil, "Lightbringer takes off the wand")
+  local lb = CK.Start("lightbringer"); H.run(70)
+  check(K.equip[18] == 9006 and status(lb) == "active", "Lightbringer priests may wear a wand for its stats")
   H.fire(K, "UNIT_SPELLCAST_SUCCEEDED", "player", "g1", 585); H.run(1)
   check(status(lb) == "active", "Smite is fine for Lightbringer")
   H.fire(K, "UNIT_SPELLCAST_SUCCEEDED", "player", "g1b", 8129); H.run(1)
@@ -1459,6 +1459,11 @@ do
   check(status(lb) == "active", "a Shadow spell cast while mind-controlled doesn't count")
   H.fire(K, "UNIT_SPELLCAST_SUCCEEDED", "player", "g2", 589); H.run(1)
   check(status(lb) == "failed", "Shadow Word: Pain fails Lightbringer")
+  clear()
+  local lb2 = CK.Start("lightbringer"); H.run(1)
+  H.fire(K, "UNIT_SPELLCAST_SUCCEEDED", "player", "g2b", 5019); H.run(1)
+  check(status(lb2) == "failed", "shooting the wand fails Lightbringer")
+  K.equip[18] = nil
   clear()
   local vb = CK.Start("voidbringer"); H.run(1)
   H.fire(K, "UNIT_SPELLCAST_SUCCEEDED", "player", "g3", 17); H.run(1)
