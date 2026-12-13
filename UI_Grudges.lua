@@ -290,7 +290,10 @@ local function build(f, w, h)
   search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
   f.search = search
   f.count = UI.Label(f, "", "GameFontHighlightSmall")
-  f.count:SetPoint("TOPRIGHT", -6, -7)
+  -- two short lines at the right edge, so the Export button never sits on top of the numbers
+  f.count:SetPoint("TOPRIGHT", -6, -1)
+  f.count:SetJustifyH("RIGHT")
+  if f.count.SetSpacing then f.count:SetSpacing(1) end
   f.exportButton = UI.Button(f, "Export", 60, 22, function() exportGrudges("reading") end)
   f.exportButton:SetPoint("LEFT", search, "RIGHT", 8, 0)
   f.exportButton:Hide()
@@ -332,7 +335,7 @@ local function refresh(f)
     return a.ts > b.ts
   end)
   f.list:SetItems(items, "The book is empty. For now.")
-  f.count:SetText("|cffff6060" .. open .. "|r open  |cffffd040" .. avenged .. "|r avenged")
+  f.count:SetText("|cffff6060" .. open .. "|r open\n|cffffd040" .. avenged .. "|r avenged")
   f.exportButton:SetShown(ns.IAmOfficer())
 end
 
