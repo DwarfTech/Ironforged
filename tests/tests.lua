@@ -365,6 +365,48 @@ local hg, ag = "grubnak", "elandril"
 check(Hh.ns.Data.Put("grudges", hg, { against = "Grubnak", faction = "Horde", deed = "Camped the flight master", ts = 2 }), "Horde grudge written")
 check(Hh.ns.Data.Put("grudges", ag, { against = "Elandril", faction = "Alliance", deed = "Ninja'd the Thunderfury bindings", ts = 3 }), "Alliance grudge written")
 H.run(5)
+-- a second wrong by someone already in the book goes under their grudge
+do
+  local UIk, spec = K.ns.UI, nil
+  local real = UIk.OpenForm
+  UIk.OpenForm = function(sp) spec = sp end
+  UIk.WriteGrudge("grubnak")
+  UIk.OpenForm = real
+  local closes = spec.onSave({ against = "grubnak", faction = "Horde", where = "Wetlands", deed = "Stole Kurdran's mithril" })
+  check(closes ~= false, "writing a grudge against someone already in the book is accepted")
+  H.run(5)
+  local adds = A.ns.Data.GrudgeAdds(hg)
+  check(#adds == 1 and adds[1].by == "Kurdran" and adds[1].data.deed == "Stole Kurdran's mithril" and adds[1].data.where == "Wetlands",
+    "the new wrong is added under the existing grudge, everywhere")
+  check(A.ns.Data.Get("grudges", hg).deed == "Camped the flight master", "the original grudge is unchanged")
+  check(not M.ns.Data.Delete("grudgeadds", adds[1].key), "someone else can't remove an added wrong")
+  check(not M.ns.Data.Put("grudgeadds", hg .. "#Kurdran#1", { grudge = hg, deed = "forged", ts = 1 }, true), "no one adds a wrong in another's name")
+  local ok = D.ns.Data.AddToGrudge(hg, "Laughed at Dagna's beard", "")
+  check(ok, "a second guildmate adds another wrong")
+  H.run(5)
+  check(#Hh.ns.Data.GrudgeAdds(hg) == 2, "both added wrongs are kept")
+  local text = A.ns.UI.GrudgeExportReading(true)
+  check(text:find("Camped the flight master / Also, ", 1, true) and text:find("Stole Kurdran's mithril [Wetlands]", 1, true)
+    and text:find("Laughed at Dagna's beard", 1, true), "exports include the added wrongs")
+  -- the details window shows them, and has the button to add one
+  local d = Hh.env.IronforgedDialog
+  local UIh = Hh.ns.UI
+  local realH, shown = UIh.OpenForm, nil
+  UIh.OpenForm = function(sp) shown = sp end
+  Hh.ns.ToggleMain("grudges"); H.run(1)
+  local tab
+  for _, f in ipairs(Hh.frames) do if f.list and f.writeButton and f.targetButton then tab = f end end
+  for _, row in ipairs(tab.list.rows) do if row.item and row.item.data == hg then row.__scripts.OnClick(row, "LeftButton") end end
+  UIh.OpenForm = realH
+  local info = shown and shown.fields[1].value or ""
+  check(info:find("Stole Kurdran's mithril", 1, true) and info:find("Laughed at Dagna's beard", 1, true), "grudge details list the added wrongs")
+  local hasAdd = false
+  for _, b in ipairs(shown and shown.buttons or {}) do if b.text == "Add a wrong" then hasAdd = true end end
+  check(hasAdd, "grudge details have an Add a wrong button")
+  local listed = false
+  for _, item in ipairs(tab.list.items) do if item.data == hg and item.cols[4]:find("(+2)", 1, true) then listed = true end end
+  check(listed, "the book's list shows how many wrongs were added")
+end
 -- sighting: Grubnak's nameplate shows up for Kurdran
 K.units.nameplate1 = { name = "Grubnak", race = "Orc", faction = "Horde" }
 H.fire(K, "NAME_PLATE_UNIT_ADDED", "nameplate1")

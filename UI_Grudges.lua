@@ -48,9 +48,12 @@ local function writeGrudge(prefill, where)
         return false
       end
       local gkey = Data.KeyOf(against)
-      if Data.Get("grudges", gkey) then
-        ns.Print("|cffff6060" .. against .. " is already in the Book of Grudges.|r")
-        return false
+      local existing = Data.Get("grudges", gkey)
+      if existing then
+        -- a new wrong by someone already in the book goes under their grudge
+        if not Data.AddToGrudge(gkey, deed, ns.Clean(v.where, 60)) then return false end
+        ns.Print("|cffff6060" .. (existing.against or against) .. "|r is already in the Book of Grudges. Your wrong is added to that grudge.")
+        return
       end
       Data.Put("grudges", gkey, {
         against = against, faction = v.faction or "Horde", where = ns.Clean(v.where, 60), deed = deed, ts = ns.Now(),
@@ -60,6 +63,40 @@ local function writeGrudge(prefill, where)
   })
 end
 UI.WriteGrudge = writeGrudge
+
+local function addWrong(key, onDone)
+  local g = Data.Get("grudges", key)
+  if not g then return end
+  UI.OpenForm({
+    title = "Add to the grudge against " .. (g.against or "?"),
+    width = 540,
+    fields = {
+      { type = "info", font = "GameFontHighlightSmall",
+        value = "A new wrong by " .. (g.against or "this foe") .. ". It is written under the grudge, with your name on it." },
+      { key = "where", label = "Where", type = "text", value = currentZone(), maxLen = 60 },
+      { key = "deed", label = "What they did", type = "multiline", value = "", maxLen = 500, height = 100 },
+    },
+    saveText = "Add it",
+    onSave = function(v)
+      local deed = ns.Clean(v.deed, 500)
+      if deed == "" then ns.Print("Say what they did."); return false end
+      if not Data.AddToGrudge(key, deed, ns.Clean(v.where, 60)) then return false end
+      ns.Print("Added to the grudge against " .. (g.against or "?") .. ". It will not be forgotten.")
+      if onDone and C_Timer then C_Timer.After(0, onDone) end
+    end,
+  })
+end
+
+-- The grudge's deed followed by every wrong added to it, on one line (for exports and searching).
+local function fullDeed(key, g, withNames)
+  local parts = { ((g.deed or ""):gsub("[\r\n]+", " ")) }
+  for _, x in ipairs(Data.GrudgeAdds(key)) do
+    local d = x.data
+    parts[#parts + 1] = "Also" .. (withNames and (", " .. ns.FormatDate(d.ts) .. (x.by and (" by " .. ns.Name(x.by)) or "")) or "") ..
+      ": " .. ((d.deed or ""):gsub("[\r\n]+", " ")) .. ((d.where and d.where ~= "") and (" [" .. d.where .. "]") or "")
+  end
+  return table.concat(parts, " / ")
+end
 
 local function avengedText(a)
   if not a then return nil end
@@ -84,6 +121,14 @@ local function showGrudge(key)
   lines[#lines + 1] = " "
   lines[#lines + 1] = g.deed or ""
   lines[#lines + 1] = " "
+  local adds = Data.GrudgeAdds(key)
+  for _, x in ipairs(adds) do
+    local d = x.data
+    lines[#lines + 1] = "|cffd4a017Added " .. ns.FormatDate(d.ts) .. " by|r " .. ns.ColorName(x.by or "?") ..
+      ((d.where and d.where ~= "") and ("  |cff999999(" .. d.where .. ")|r") or "")
+    lines[#lines + 1] = d.deed or ""
+    lines[#lines + 1] = " "
+  end
   if a then
     lines[#lines + 1] = "|cffffd040AVENGED.|r " .. avengedText(a) .. " on " .. ns.FormatDate(a.ts) .. "."
   elseif g.faction == "Horde" then
@@ -93,7 +138,11 @@ local function showGrudge(key)
   end
 
   local buttons = {}
-  local officer = ns.IsLongbeardOrGM(ns.PlayerName())
+  local me = ns.PlayerName()
+  local officer = ns.IsLongbeardOrGM(me)
+  if ns.roster[me] ~= nil then
+    buttons[#buttons + 1] = { text = "Add a wrong", onClick = function() addWrong(key, function() showGrudge(key) end) end }
+  end
   if officer and not a then
     buttons[#buttons + 1] = { text = "Mark avenged", keepOpen = true, onClick = function()
       local opts = { { text = "(no one in particular)", value = false } }
@@ -108,10 +157,13 @@ local function showGrudge(key)
   end
   if officer then
     buttons[#buttons + 1] = { text = "Strike it out", onClick = function()
-      UI.Confirm("Strike this grudge from the book?", function() Data.Delete("grudges", key) end)
+      UI.Confirm("Strike this grudge from the book?", function()
+        for _, x in ipairs(Data.GrudgeAdds(key)) do Data.Delete("grudgeadds", x.key) end
+        Data.Delete("grudges", key)
+      end)
     end }
   end
-  UI.OpenForm({ title = "Grudge against " .. (g.against or "?") .. (a and "  |cffffd040AVENGED|r" or ""), width = 560,
+  UI.OpenForm({ title = "Grudge against " .. (g.against or "?") .. (#adds > 0 and ("  |cff999999(" .. (#adds + 1) .. " wrongs)|r") or "") .. (a and "  |cffffd040AVENGED|r" or ""), width = 560,
     fields = { { type = "info", value = table.concat(lines, "\n") } }, buttons = buttons })
 end
 
@@ -124,7 +176,7 @@ local function grudgeRows(includeAvenged)
     local a = Data.Avenged(key)
     if includeAvenged or not a then
       local _, rec = Data.Get("grudges", key)
-      rows[#rows + 1] = { g = g, a = a, by = rec and rec.b }
+      rows[#rows + 1] = { key = key, g = g, a = a, by = rec and rec.b }
     end
   end
   table.sort(rows, function(x, y)
@@ -147,7 +199,7 @@ function UI.GrudgeExportText(includeAvenged)
     local s = r.a and "AVENGED" or "UNAVENGED"
     if s ~= section then section = s; out[#out + 1] = ""; out[#out + 1] = "__" .. s .. "__" end
     local g = r.g
-    local line = "- " .. ns.FormatDate(g.ts) .. "  " .. (g.against or "?") .. " (" .. (g.faction or "?") .. "): " .. oneLine(g.deed) ..
+    local line = "- " .. ns.FormatDate(g.ts) .. "  " .. (g.against or "?") .. " (" .. (g.faction or "?") .. "): " .. fullDeed(r.key, g, true) ..
       ((g.where and g.where ~= "") and (" [" .. g.where .. "]") or "") ..
       (r.by and (" (written by " .. ns.Name(r.by) .. ")") or "")
     if r.a then line = line .. " (avenged by " .. (r.a.by and ns.Blood.AvengedBy(r.a) or "?") .. " on " .. ns.FormatDate(r.a.ts) .. ")" end
@@ -162,7 +214,7 @@ function UI.GrudgeExportReading(includeAvenged)
   local out = {}
   for _, r in ipairs(grudgeRows(includeAvenged)) do
     local g = r.g
-    out[#out + 1] = (g.against or "?") .. " | " .. (g.faction or "?") .. " | " .. ns.FormatDate(g.ts) .. " | " .. oneLine(g.deed) ..
+    out[#out + 1] = (g.against or "?") .. " | " .. (g.faction or "?") .. " | " .. ns.FormatDate(g.ts) .. " | " .. fullDeed(r.key, g, true) ..
       (r.a and " (avenged)" or "") .. " | " .. (r.by and ns.Name(r.by) or "?")
   end
   if #out == 0 then return "The book is empty. For now." end
@@ -179,7 +231,7 @@ function UI.GrudgeExportCSV(includeAvenged)
   local out = { "Date,Against,Side,Where,What they did,Written by,Status,Avenged by,Avenged on" }
   for _, r in ipairs(grudgeRows(includeAvenged)) do
     local g, a = r.g, r.a
-    out[#out + 1] = table.concat({ csv(ns.FormatDate(g.ts)), csv(g.against), csv(g.faction), csv(g.where), csv(g.deed),
+    out[#out + 1] = table.concat({ csv(ns.FormatDate(g.ts)), csv(g.against), csv(g.faction), csv(g.where), csv(fullDeed(r.key, g, true)),
       csv(r.by and ns.Name(r.by) or ""), csv(a and "Avenged" or "Unavenged"), csv(a and (a.by and ns.Blood.AvengedBy(a) or "?") or ""),
       csv(a and ns.FormatDate(a.ts) or "") }, ",")
   end
@@ -256,7 +308,8 @@ local function refresh(f)
     local a = Data.Avenged(key)
     if a then avenged = avenged + 1 else open = open + 1 end
     local q = state.search
-    local hit = q == "" or (g.against or ""):lower():find(q, 1, true) or (g.deed or ""):lower():find(q, 1, true)
+    local adds = #Data.GrudgeAdds(key)
+    local hit = q == "" or (g.against or ""):lower():find(q, 1, true) or fullDeed(key, g):lower():find(q, 1, true)
       or ns.Data.FoeMatchKey(g.against or ""):find(ns.Data.FoeMatchKey(q), 1, true)
     if hit and (state.showAvenged or not a) then
       local status
@@ -270,7 +323,7 @@ local function refresh(f)
         color = a and { 0.65, 0.6, 0.5 } or nil,
         cols = { ns.FormatDate(g.ts), (a and "|cff998866" or "|cffff8060") .. (g.against or "?") .. "|r",
           g.faction == "Alliance" and "|cff6699ffAlliance|r" or "|cffff4040Horde|r",
-          ((g.deed or ""):gsub("\n", " ")), status },
+          (adds > 0 and ("|cffd4a017(+" .. adds .. ")|r ") or "") .. ((g.deed or ""):gsub("\n", " ")), status },
       }
     end
   end

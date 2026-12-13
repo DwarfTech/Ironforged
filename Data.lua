@@ -27,6 +27,7 @@ Data.COLLECTIONS = {
   "racecheck",    -- key = member; race found by an officer's guild scan
   "grudges",      -- key = KeyOf(the foe's name); the Book of Grudges
   "avenged",      -- key = grudge key; who avenged it and how
+  "grudgeadds",   -- key = grudge key .. "#" .. writer .. "#" .. stamp; another wrong added to a grudge already written
   "pvp",          -- key = member; Horde slain and elves slain, written by the member's own client
   "gambles",      -- key = host .. "#" .. game id; finished Cross Gambling games, written by the host
   "invitelog",    -- key = inviter .. "#" .. invitee; guild invites, logged by the inviter's own client
@@ -49,7 +50,7 @@ Data.ALWAYS_SYNC = {
   clans = true, invites = true, applications = true, clanship = true,     -- Clans
   progress = true, taskmarks = true, requests = true,                     -- Promotions
   events = true, rsvp = true, attendance = true,                          -- Events
-  grudges = true, avenged = true,                                         -- Book of Grudges
+  grudges = true, avenged = true, grudgeadds = true,                      -- Book of Grudges
   pvp = true,                                                             -- War Hall
   titles = true,                                                          -- Titles
   appeals = true,                                                         -- Challenge appeals
@@ -376,6 +377,14 @@ function Data.CanWrite(author, coll, key, data)
     if ns.roster[author] == nil then return false end
     if type(data.against) ~= "string" or key ~= Data.KeyOf(data.against) then return false end
     return not ns.IsGuildmateName(data.against) -- guildmates can't be grudged
+  elseif coll == "grudgeadds" then
+    -- anyone in the guild adds a wrong to a grudge already written; the writer or a Longbeard removes it
+    local gkey, writer = Data.SplitGrudgeAdd(key)
+    if not gkey then return false end
+    if data == nil then return author == writer or ns.IsLongbeardOrGM(author) end
+    if author ~= writer or ns.roster[author] == nil then return false end
+    if data.grudge ~= gkey or type(data.deed) ~= "string" or data.deed == "" or #data.deed > 500 then return false end
+    return data.where == nil or (type(data.where) == "string" and #data.where <= 60)
   elseif coll == "avenged" then
     if data == nil then return officer end
     if data.party ~= nil then
@@ -809,6 +818,35 @@ end
 
 function Data.Avenged(grudgeKey)
   return Data.Get("avenged", grudgeKey)
+end
+
+-- Wrongs added to a grudge after it was written: key = grudge key .. "#" .. writer .. "#" .. stamp
+function Data.SplitGrudgeAdd(key)
+  if type(key) ~= "string" then return nil end
+  local gkey, writer, id = key:match("^(.+)#([^#]+)#([^#]+)$")
+  if not gkey or gkey == "" then return nil end
+  return gkey, writer, id
+end
+
+-- The wrongs added to a grudge, oldest first: { {key=, data=, by=} }
+function Data.GrudgeAdds(grudgeKey)
+  local out = {}
+  for key, d in Data.Each("grudgeadds") do
+    if d.grudge == grudgeKey then
+      local _, rec = Data.Get("grudgeadds", key)
+      out[#out + 1] = { key = key, data = d, by = rec and rec.b }
+    end
+  end
+  table.sort(out, function(a, b) return (a.data.ts or 0) < (b.data.ts or 0) end)
+  return out
+end
+
+function Data.AddToGrudge(grudgeKey, deed, where)
+  local me = ns.PlayerName()
+  local key = grudgeKey .. "#" .. me .. "#" .. string.format("%d", ns.Stamp())
+  local data = { grudge = grudgeKey, deed = deed, ts = ns.Now() }
+  if where and where ~= "" then data.where = where end
+  return Data.Put("grudgeadds", key, data), key
 end
 
 -- Normalized name for matching foes: lowercase, no realm, no color codes.
