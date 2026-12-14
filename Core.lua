@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.Ironforged = ns
 
-ns.VERSION = "2.18.21"
+ns.VERSION = "2.18.22"
 -- Bump whenever the wire format or data model changes: messages with any other number are ignored,
 -- so versions on different protocols never mix. 12 = natural keys and key-hash/stamp login sync.
 ns.PROTOCOL = 12
@@ -528,6 +528,8 @@ SlashCmdList.IRONFORGED = function(msg)
     ns.Cheers.Call()
   elseif cmd == "neck" or cmd == "ony" then
     ns.Neck.Call()
+  elseif cmd == "reading" or cmd == "read" then
+    ns.GrudgeReading.Toggle()
   elseif cmd == "dwarvish" or cmd == "lang" then
     ns.Lang.Toggle()
   elseif cmd == "check" then
@@ -579,6 +581,7 @@ SlashCmdList.IRONFORGED = function(msg)
     ns.Print("/hold dwarvish  - how to speak Dwarvish")
     ns.Print("/hold cheers  - officers: call the hold to raise a mug")
     ns.Print("/hold neck  - raid leaders: check everyone has the Drakefire Amulet for Onyxia")
+    if ns.GrudgeReading and ns.GrudgeReading.CanUse() then ns.Print("/hold reading  - the Thane: read the Book of Grudges aloud, one line per click") end
     ns.Print("/hold sync  - ask guildmates for the latest records")
     ns.Print("/hold pvp  - check whether the addon can flag you for PvP (for Slayer)")
     ns.Print("/hold aid  - call the guild to your side (shows in the Looking for Dwarf tab)")

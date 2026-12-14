@@ -256,6 +256,9 @@ local function exportGrudges(format)
         (format == "text" and " Discord takes 2000 characters per message, so a long book may need splitting." or "") },
       { key = "out", label = "", type = "multiline", value = text, height = 260, select = true },
     },
+    buttons = (ns.GrudgeReading and ns.GrudgeReading.CanUse()) and {
+      { text = "Grudge reading", onClick = function() if C_Timer then C_Timer.After(0, ns.GrudgeReading.Show) else ns.GrudgeReading.Show() end end },
+    } or nil,
   })
 end
 UI.ExportGrudges = exportGrudges

@@ -2837,7 +2837,7 @@ do
 end
 do
   -- messages from another protocol version are ignored
-  check(A.ns.PROTOCOL == 12 and A.ns.VERSION == "2.18.21", "version 2.18.21 on protocol 12")
+  check(A.ns.PROTOCOL == 12 and A.ns.VERSION == "2.18.22", "version 2.18.22 on protocol 12")
   local before = A.ns.Data.Get("profiles", "Kurdran")
   local ok = A.ns.Comm.Inject("Kurdran", { op = "P", c = "profiles", k = "Kurdran", p = 11,
     r = { d = { backstory = "from an old version" }, t = A.ns.Stamp() + 5000, b = "Kurdran" } })
@@ -2944,6 +2944,38 @@ do
   end
 end
 check(anyGuild == 0, "only Cheers and Cross Gambling post to guild chat")
+-- Grudge reading: only the Thane, paste a reading, one line per click
+do
+  local R, RK = A.ns.GrudgeReading, K.ns.GrudgeReading
+  check(R.CanUse() and not RK.CanUse() and not B.ns.GrudgeReading.CanUse(), "only the Thane can lead a grudge reading")
+  RK.Show()
+  check(not (K.env.IronforgedGrudgeReading and K.env.IronforgedGrudgeReading:IsShown()), "the reading window stays shut for everyone else")
+  local long = "/y Grudge 9: " .. string.rep("wordy ", 60) .. "end."
+  local paste = "# Open the reading\n/y Kin of Ironforged, gather close!\n\n# Grudge 1: Grubnak of the Horde\n/s Camped the flight master.\n" ..
+    "/e raises the book.\nNo command, so it is yelled.\n" .. long .. "\n"
+  local n = R.Import(paste)
+  local st = A.ns.db.grudgeReading
+  check(n == 6 and st.pos == 1, "the pasted reading is loaded: headings skipped, long lines split")
+  check(st.lines[1].chan == "YELL" and st.lines[1].head == "Open the reading" and st.lines[2].chan == "SAY"
+    and st.lines[2].text == "Camped the flight master." and st.lines[3].chan == "EMOTE" and st.lines[4].chan == "YELL", "each line keeps its channel and heading")
+  local fits = true
+  for _, l in ipairs(st.lines) do if #l.text > 255 then fits = false end end
+  check(fits and st.lines[6].text:find("end.", 1, true), "no line is over 255 characters")
+  R.Show(); H.run(1)
+  local win = A.env.IronforgedGrudgeReading
+  check(win and win:IsShown() and win.line:GetText() == "Kin of Ironforged, gather close!", "the window shows the first line")
+  A.publicChat = {}
+  win.read.__scripts.OnClick(win.read, "LeftButton")
+  win.read.__scripts.OnClick(win.read, "LeftButton")
+  check(#A.publicChat == 2 and A.publicChat[1].channel == "YELL" and A.publicChat[1].text == "Kin of Ironforged, gather close!"
+    and A.publicChat[2].channel == "SAY", "each click sends one line in its channel")
+  check(st.pos == 3 and win.sub:GetText():find("Line 3 of 6", 1, true), "the reading moves on and shows where it is")
+  win.back.__scripts.OnClick(win.back, "LeftButton")
+  check(st.pos == 2 and win.line:GetText() == "Camped the flight master.", "Back goes to the line before")
+  for _ = 1, 10 do win.read.__scripts.OnClick(win.read, "LeftButton") end
+  check(st.pos == 7 and #A.publicChat == 6 and win.sub:GetText():find("done", 1, true), "the reading stops at the end")
+end
+
 -- Onyxia neck check: raid leaders call it, raiders' addons look for the Drakefire Amulet
 do
   local AMULET = 16309
