@@ -10,7 +10,7 @@ The big **Dwarvish: ON/OFF** button at the top of the window shows whether you'r
 
 ## Cheers
 
-Officers press **Call for Cheers!** at the top of the window, or type `/hold cheers`. The call goes out in guild chat, and everyone with the addon also gets a banner and a Cheers popup with a button to drink an ale from their bags. Ales and stouts are picked first, then other drinks. Each dwarf who drinks announces it in guild chat ("Kurdran chugs a Thunder Ale! Cheers to Frugo! That's 3 mugs raised to the call."), and the popup lists who has drunk so far. One drink per dwarf per call. Calls last 3 minutes, and an officer can call once a minute. Cheers (guild chat), Cross Gambling (raid chat) and the neck check's Post to raid chat button are the only parts of the addon that post to chat. Members can turn the popup off in Settings.
+Officers press **Call for Cheers!** at the top of the window, or type `/hold cheers`. The call goes out in guild chat, and everyone with the addon also gets a banner and a Cheers popup with a button to drink an ale from their bags. Ales and stouts are picked first, then other drinks. Drinks are not posted to guild chat: the popup lists who has drunk so far, and the drinker gets a private line ("You chug a Thunder Ale to Frugo. That's 3 mugs raised to the call."). One drink per dwarf per call. Calls last 3 minutes, and an officer can call once a minute. Cheers (guild chat), Cross Gambling (raid chat) and the neck check's Post to raid chat button are the only parts of the addon that post to chat. Members can turn the popup off in Settings.
 
 ## Cross Gambling
 

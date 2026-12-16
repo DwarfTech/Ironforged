@@ -1,6 +1,6 @@
 -- Ironforged: Cheers! An officer calls for a toast in guild chat; every guildmate with the addon
--- gets a popup with a "Drink an ale" button that drinks one from their bags. Each drink is
--- announced in guild chat. Cheers is the only part of the addon that posts to guild chat.
+-- gets a popup with a "Drink an ale" button that drinks one from their bags. The call is posted
+-- once in guild chat; drinks show in the popup only, so they don't fill guild chat.
 local ADDON, ns = ...
 
 local Cheers = {}
@@ -348,8 +348,9 @@ local function checkPending()
     ns.Comm.Send({ op = "G", id = current.id, item = name }, "GUILD", nil, true)
     local what = (type(name) == "string" and name ~= "") and name or "an ale"
     local n = #current.order + 1
-    sayGuild(shortFirst(me) .. " chugs " .. (what:find("^an? ") and what or ("a " .. what)) .. "! Cheers to " ..
-      shortFirst(current.caller) .. "!" .. (n == 1 and " First to drink!" or (" That's " .. n .. " mugs raised to the call.")))
+    -- only you see this; the popup shows everyone who drank, so guild chat stays quiet
+    ns.Print("|cffd4a017Cheers!|r You chug " .. (what:find("^an? ") and what or ("a " .. what)) .. " to " ..
+      shortFirst(current.caller) .. "." .. (n == 1 and " First to drink!" or (" That's " .. n .. " mugs raised to the call.")))
     Cheers.OnDrink(me, current.id, name)
   end
 end

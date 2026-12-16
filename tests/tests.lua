@@ -586,8 +586,10 @@ K.bags[3].count = 2
 H.fire(K, "BAG_UPDATE_DELAYED")
 H.run(4)
 local heard = false
-for _, m in ipairs(K.guildChat) do if m:find("Kurdran chugs a Thunder Ale! Cheers to Thorin!", 1, true) then heard = true end end
-check(heard, "the hold hears who chugged an ale")
+for _, m in ipairs(K.chat) do if m:find("You chug a Thunder Ale to Thorin. First to drink!", 1, true) then heard = true end end
+local spam = false
+for _, c in pairs(H.clients) do for _, m in ipairs(c.guildChat) do if m:find(" chug", 1, true) then spam = true end end end
+check(heard and not spam, "the drinker sees their drink, and guild chat stays quiet")
 check(D.env.IronforgedCheersFrame.drinkers.__text:find("Kurdran", 1, true) ~= nil, "popup lists who has drunk")
 check(not kd:IsEnabled(), "one ale per call")
 A.ns.Cheers.Call()
@@ -597,7 +599,7 @@ for _, m in ipairs(A.guildChat) do if m:find("CHEERS!", 1, true) then again = ag
 check(again == 1, "officer cooldown between calls")
 local afterCount = 0
 for _, c in pairs(H.clients) do afterCount = afterCount + #c.guildChat end
-check(afterCount == beforeCount + 2 and #A.guildChat > 0 and A.guildChat[#A.guildChat]:find("CHEERS!", 1, true), "cheers: the call and each drink go to guild chat")
+check(afterCount == beforeCount + 1 and #A.guildChat > 0 and A.guildChat[#A.guildChat]:find("CHEERS!", 1, true), "cheers: only the call goes to guild chat, not the drinks")
 
 -- A call gets through a sync backlog, and reaches guildmates who are mid-fight
 do
@@ -2837,7 +2839,7 @@ do
 end
 do
   -- messages from another protocol version are ignored
-  check(A.ns.PROTOCOL == 12 and A.ns.VERSION == "2.18.22", "version 2.18.22 on protocol 12")
+  check(A.ns.PROTOCOL == 12 and A.ns.VERSION == "2.18.23", "version 2.18.23 on protocol 12")
   local before = A.ns.Data.Get("profiles", "Kurdran")
   local ok = A.ns.Comm.Inject("Kurdran", { op = "P", c = "profiles", k = "Kurdran", p = 11,
     r = { d = { backstory = "from an old version" }, t = A.ns.Stamp() + 5000, b = "Kurdran" } })
