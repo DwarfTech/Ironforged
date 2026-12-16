@@ -195,6 +195,8 @@ local function buildFrame()
   frame.sub = UI.Label(frame, "", "GameFontHighlight")
   frame.sub:SetPoint("TOPLEFT", frame.title, "BOTTOMLEFT", 0, -4)
   frame.sub:SetWidth(250)
+  frame.sub:SetJustifyH("LEFT")
+  frame.sub:SetWordWrap(true)
 
   local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", -4, -4)
@@ -233,7 +235,13 @@ end
 
 local function refreshFrame()
   if not frame or not current then return end
-  frame.sub:SetText(shortFirst(current.caller) .. " raises a mug to the hold!")
+  local reason = current.reason
+  frame.sub:SetText(shortFirst(current.caller) .. " raises a mug to the hold!" ..
+    (reason and ("\n|cffffffffFor: " .. reason .. "|r") or ""))
+  -- make room for the reason line
+  frame:SetHeight(reason and 222 or 196)
+  frame.drinkers:ClearAllPoints()
+  frame.drinkers:SetPoint("TOPLEFT", 18, reason and -96 or -70)
   local names = {}
   for _, n in ipairs(current.order) do names[#names + 1] = shortFirst(n) end
   frame.drinkers:SetText(#names > 0 and ("|cffd4a017Drunk so far (" .. #names .. "):|r " .. table.concat(names, ", ")) or "No one has drunk yet. Be the first!")
@@ -288,7 +296,31 @@ end
 ----------------------------------------------------------------------
 -- Calling, answering, announcing
 ----------------------------------------------------------------------
-function Cheers.Call()
+local function cleanReason(r)
+  if type(r) ~= "string" then return nil end
+  r = ns.Clean(r, 80):gsub("[\r\n|]", " ")
+  r = ns.Trim(r)
+  return r ~= "" and r or nil
+end
+Cheers.CleanReason = cleanReason
+
+-- Officers' button: ask what the cheers is for (optional), then call it.
+function Cheers.Ask()
+  if not ns.IsOfficer(ns.PlayerName()) then ns.Print("Only officers can call for cheers."); return end
+  UI.OpenForm({
+    title = "Call for Cheers!",
+    width = 420,
+    fields = {
+      { type = "info", font = "GameFontHighlightSmall", value = "What are we drinking to? Leave it empty for a plain cheers." },
+      { key = "reason", label = "Cheers for", type = "text", value = "", maxLen = 80 },
+    },
+    saveText = "Raise a mug",
+    onSave = function(v) Cheers.Call(v.reason) end,
+  })
+end
+
+function Cheers.Call(reason)
+  reason = cleanReason(reason)
   local me = ns.PlayerName()
   if not ns.IsOfficer(me) then ns.Print("Only officers can call for cheers."); return end
   local now = GetTime()
@@ -299,23 +331,25 @@ function Cheers.Call()
   lastCall = now
   local id = string.format("%x", ns.Hash(me .. ns.Now()) % 0xFFFFFF)
   -- tell the caller once the call has actually gone out to the addon, so a stuck call shows
-  ns.Comm.Send({ op = "C", id = id }, "GUILD", nil, true, function(ok)
+  ns.Comm.Send({ op = "C", id = id, r = reason }, "GUILD", nil, true, function(ok)
     if ok then
       ns.Print("|cffd4a017Cheers!|r Your call went out to the hold.")
     else
       ns.Print("|cffff8000Cheers:|r the game wouldn't send your call to guildmates' addons. Try again in a moment.")
     end
   end)
-  sayGuild("CHEERS! " .. shortFirst(me) .. " raises a mug to the hold. Grab an ale and drink!")
-  Cheers.OnCall(me, id)
+  sayGuild("CHEERS! " .. shortFirst(me) .. " raises a mug to the hold" ..
+    (reason and (' for "' .. reason .. '"') or "") .. ". Grab an ale and drink!")
+  Cheers.OnCall(me, id, reason)
 end
 
-function Cheers.OnCall(caller, id)
+function Cheers.OnCall(caller, id, reason)
   if not ns.IsOfficer(caller) then return end
   if current and current.id == id then return end
-  current = { id = id, caller = caller, started = GetTime(), drinkers = {}, order = {} }
+  reason = cleanReason(reason)
+  current = { id = id, caller = caller, reason = reason, started = GetTime(), drinkers = {}, order = {} }
   if RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo then
-    pcall(RaidNotice_AddMessage, RaidWarningFrame, shortFirst(caller) .. " calls for CHEERS!", ChatTypeInfo.RAID_WARNING)
+    pcall(RaidNotice_AddMessage, RaidWarningFrame, shortFirst(caller) .. " calls for CHEERS!" .. (reason and (" " .. reason) or ""), ChatTypeInfo.RAID_WARNING)
   end
   if PlaySound and SOUNDKIT and SOUNDKIT.READY_CHECK then pcall(PlaySound, SOUNDKIT.READY_CHECK) end
   showFrame()
@@ -367,5 +401,5 @@ ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
   if not frame and not (InCombatLockdown and InCombatLockdown()) then pcall(buildFrame) end
 end)
 
-ns.On("CHEERS_CALL", function(sender, id) Cheers.OnCall(sender, id) end)
+ns.On("CHEERS_CALL", function(sender, id, reason) Cheers.OnCall(sender, id, reason) end)
 ns.On("CHEERS_DRINK", function(sender, id, item) Cheers.OnDrink(sender, id, item) end)

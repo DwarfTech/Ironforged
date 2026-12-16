@@ -629,6 +629,37 @@ do
   H.run(300) -- let the backlog drain
 end
 
+-- What the cheers is for: the officer's button asks, and the reason goes to guild chat, the banner and the popup
+do
+  H.clock = H.clock + 120
+  local UIa, spec = A.ns.UI, nil
+  local real = UIa.OpenForm
+  UIa.OpenForm = function(sp) spec = sp end
+  A.ns.Cheers.Ask()
+  UIa.OpenForm = real
+  check(spec and spec.fields[2].key == "reason", "Call for Cheers asks what it's for")
+  spec.onSave({ reason = "Ragnaros is dead!" })
+  H.run(3)
+  check(A.guildChat[#A.guildChat] == 'CHEERS! Thorin raises a mug to the hold for "Ragnaros is dead!". Grab an ale and drink!', "the reason is in the guild chat call")
+  check(kf:IsShown() and kf.sub.__text:find("For: Ragnaros is dead!", 1, true), "guildmates' popups show what the cheers is for")
+  kf:Hide()
+  H.clock = H.clock + 120
+  spec = nil
+  UIa.OpenForm = function(sp) spec = sp end
+  A.ns.Cheers.Ask()
+  UIa.OpenForm = real
+  spec.onSave({ reason = "  " })
+  H.run(3)
+  check(A.guildChat[#A.guildChat] == "CHEERS! Thorin raises a mug to the hold. Grab an ale and drink!" and not kf.sub.__text:find("For:", 1, true),
+    "an empty reason is a plain cheers")
+  kf:Hide()
+  H.clock = H.clock + 120
+  A.ns.Cheers.Call("Thane's |cffff0000name day")
+  H.run(3)
+  check(kf.sub.__text:find("For: Thane's /cffff0000name day", 1, true), "the reason can't carry chat colour codes")
+  kf:Hide()
+end
+
 -- Cross Gambling
 check(D.ns.Gamble._parseRoll("Kurdran rolls 57 (1-100)") == "Kurdran", "roll message parsed")
 K.ns.Gamble.Open(100)

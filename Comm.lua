@@ -635,7 +635,7 @@ local function dispatch(sender, msg, channel)
   elseif msg.op == "XV" then
     if type(msg.id) == "string" then ns.Fire("GAMBLE_ROLL", sender, msg) end
   elseif msg.op == "C" then
-    if type(msg.id) == "string" then ns.Fire("CHEERS_CALL", sender, msg.id) end
+    if type(msg.id) == "string" then ns.Fire("CHEERS_CALL", sender, msg.id, type(msg.r) == "string" and msg.r or nil) end
   elseif msg.op == "G" then
     if type(msg.id) == "string" then ns.Fire("CHEERS_DRINK", sender, msg.id, type(msg.item) == "string" and msg.item:sub(1, 60) or nil) end
   elseif msg.op == "CQ" then

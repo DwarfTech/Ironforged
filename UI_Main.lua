@@ -204,7 +204,7 @@ local function build()
   main.motto:SetPoint("RIGHT", lang, "LEFT", -12, 0)
 
   -- Officers: call for cheers. Replaces the motto for officers.
-  local cheers = UI.Button(main, "Call for Cheers!", 132, 30, function() ns.Cheers.Call() end)
+  local cheers = UI.Button(main, "Call for Cheers!", 132, 30, function() ns.Cheers.Ask() end)
   cheers:SetPoint("RIGHT", lang, "LEFT", -6, 0)
   local cfs = cheers:GetFontString()
   if cfs then UI.TitleFont(cfs, 14) end
