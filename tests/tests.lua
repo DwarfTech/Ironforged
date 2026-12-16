@@ -660,6 +660,34 @@ do
   kf:Hide()
 end
 
+-- No ale when the call comes? Buy one and the call can still be answered
+do
+  H.clock = H.clock + 120
+  M.bags = {}
+  A.ns.Cheers.Call("Fresh casks")
+  H.run(3)
+  local mf, md = M.env.IronforgedCheersFrame, M.env.IronforgedCheersDrink
+  check(mf and mf:IsShown() and not md:IsEnabled() and md.__text == "No ale in your bags", "without ale the button waits")
+  M.bags[2] = { id = 2686, name = "Thunder Ale", count = 1 }
+  H.fire(M, "BAG_UPDATE_DELAYED"); H.run(1)
+  check(md:IsEnabled() and md:GetAttribute("item") == "item:2686", "buying an ale wakes the button up")
+  mf:Hide()
+  M.bags[2] = nil
+  H.fire(M, "BAG_UPDATE_DELAYED"); H.run(1)
+  check(not mf:IsShown(), "a closed popup stays closed while there's still no ale")
+  M.bags[3] = { id = 2596, name = "Skin of Dwarven Stout", count = 2 }
+  H.fire(M, "BAG_UPDATE_DELAYED"); H.run(1)
+  check(mf:IsShown() and md:IsEnabled() and md:GetAttribute("item") == "item:2596", "a closed popup comes back once a drink is bought")
+  md.__scripts.PostClick(md)
+  M.bags[3].count = 1
+  H.fire(M, "BAG_UPDATE_DELAYED"); H.run(2)
+  local saw = false
+  for _, l in ipairs(M.chat) do if l:find("You chug a Skin of Dwarven Stout to Thorin", 1, true) then saw = true end end
+  check(saw and mf.drinkers.__text:find(M.ns.PlayerName():match("^(%S+)") or "", 1, true), "and that drink counts for the call")
+  mf:Hide()
+  M.bags = {}
+end
+
 -- Cross Gambling
 check(D.ns.Gamble._parseRoll("Kurdran rolls 57 (1-100)") == "Kurdran", "roll message parsed")
 K.ns.Gamble.Open(100)
@@ -2870,7 +2898,7 @@ do
 end
 do
   -- messages from another protocol version are ignored
-  check(A.ns.PROTOCOL == 12 and A.ns.VERSION == "2.18.23", "version 2.18.23 on protocol 12")
+  check(A.ns.PROTOCOL == 12 and A.ns.VERSION == "2.18.24", "version 2.18.24 on protocol 12")
   local before = A.ns.Data.Get("profiles", "Kurdran")
   local ok = A.ns.Comm.Inject("Kurdran", { op = "P", c = "profiles", k = "Kurdran", p = 11,
     r = { d = { backstory = "from an old version" }, t = A.ns.Stamp() + 5000, b = "Kurdran" } })

@@ -8,7 +8,7 @@ ns.Cheers = Cheers
 
 local UI = ns.UI
 local CALL_COOLDOWN = 60       -- seconds between calls from one officer
-local CALL_LIFETIME = 180      -- seconds a call stays open
+local CALL_LIFETIME = 300      -- seconds a call stays open (time to fetch an ale from an innkeeper)
 local DRINK_WINDOW = 8         -- seconds to see the drink leave your bags
 
 -- Ales and other drinks of the hold, by item ID, preferred first.
@@ -261,6 +261,7 @@ local function refreshFrame()
     return
   end
   local id, name, count = Cheers.FindDrink()
+  current.hadDrink = id ~= nil
   if id then
     drink:SetAttribute("item", "item:" .. id)
     drink.itemID, drink.itemName, drink.before = id, name, count
@@ -390,7 +391,25 @@ local function checkPending()
 end
 Cheers._checkPending = checkPending
 
-ns.RegisterEvent("BAG_UPDATE_DELAYED", function() checkPending() end)
+-- Someone who had no ale when the call came can still answer it: once a drink lands in their bags
+-- (bought from an innkeeper, say), the button wakes up, and a popup they'd closed comes back.
+local function bagsChanged()
+  checkPending()
+  if not current or pending or current.drinkers[ns.PlayerName()] then return end
+  if InCombatLockdown and InCombatLockdown() then return end
+  if frame and frame:IsShown() then
+    refreshFrame()
+  else
+    local had = current.hadDrink
+    current.hadDrink = Cheers.FindDrink() ~= nil
+    if had or not current.hadDrink then return end
+    ns.Print("|cffd4a017Cheers!|r You've got a drink now. Raise it to " .. shortFirst(current.caller) .. "'s call!")
+    showFrame()
+  end
+end
+Cheers._bagsChanged = bagsChanged
+
+ns.RegisterEvent("BAG_UPDATE_DELAYED", function() bagsChanged() end)
 ns.RegisterEvent("BAG_UPDATE", function() if C_Timer then C_Timer.After(0.2, checkPending) else checkPending() end end)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
   if showAfterCombat and current then showFrame()
